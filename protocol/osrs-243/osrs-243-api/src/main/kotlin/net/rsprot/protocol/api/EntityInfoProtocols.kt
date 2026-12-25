@@ -6,6 +6,11 @@ import net.rsprot.protocol.api.suppliers.NpcInfoSupplier
 import net.rsprot.protocol.api.suppliers.PlayerInfoSupplier
 import net.rsprot.protocol.api.suppliers.WorldEntityInfoSupplier
 import net.rsprot.protocol.common.client.OldSchoolClientType
+import net.rsprot.protocol.android.PlayerAvatarExtendedInfoAndroidWriter
+import net.rsprot.protocol.android.AndroidLowResolutionChangeEncoder
+import net.rsprot.protocol.android.unverified.AndroidWorldEntityResolutionChangeEncoder
+import net.rsprot.protocol.android.NpcAvatarExtendedInfoAndroidWriter
+import net.rsprot.protocol.android.unverified.WorldEntityAvatarExtendedInfoAndroidWriter
 import net.rsprot.protocol.game.outgoing.codec.npcinfo.DesktopLowResolutionChangeEncoder
 import net.rsprot.protocol.game.outgoing.codec.npcinfo.extendedinfo.writer.NpcAvatarExtendedInfoDesktopWriter
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.writer.PlayerAvatarExtendedInfoDesktopWriter
@@ -100,6 +105,13 @@ public class EntityInfoProtocols
                     npcResolutionChangeEncoders += DesktopLowResolutionChangeEncoder()
                     worldEntityWriters += WorldEntityAvatarExtendedInfoDesktopWriter()
                     worldEntityResolutionChangeEncoders += DesktopWorldEntityResolutionChangeEncoder()
+                }
+                if (OldSchoolClientType.ANDROID in clientTypes) {
+                    playerWriters += PlayerAvatarExtendedInfoAndroidWriter()
+                    npcWriters += NpcAvatarExtendedInfoAndroidWriter()
+                    npcResolutionChangeEncoders += AndroidLowResolutionChangeEncoder()
+                    worldEntityWriters += WorldEntityAvatarExtendedInfoAndroidWriter()
+                    worldEntityResolutionChangeEncoders += AndroidWorldEntityResolutionChangeEncoder()
                 }
                 val zoneIndexStorage =
                     ZoneIndexStorage(

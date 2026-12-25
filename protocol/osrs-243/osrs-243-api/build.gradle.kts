@@ -27,6 +27,7 @@ dependencies {
     api(projects.protocol.osrs243.osrs243Model)
     implementation(projects.protocol.osrs243.osrs243Internal)
     implementation(projects.protocol.osrs243.osrs243Desktop)
+    implementation(projects.protocol.osrs243.osrs243Android)
     implementation(projects.protocol.osrs243.osrs243Shared)
     implementation(projects.buffer)
 }

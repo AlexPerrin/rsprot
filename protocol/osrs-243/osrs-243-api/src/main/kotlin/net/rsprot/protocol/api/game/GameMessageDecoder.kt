@@ -2,6 +2,7 @@ package net.rsprot.protocol.api.game
 
 import com.github.michaelbull.logging.InlineLogger
 import io.netty.buffer.ByteBuf
+import io.netty.buffer.ByteBufUtil
 import io.netty.channel.ChannelHandlerContext
 import io.netty.handler.codec.ByteToMessageDecoder
 import io.netty.handler.codec.DecoderException
@@ -11,6 +12,7 @@ import net.rsprot.buffer.extensions.toJagByteBuf
 import net.rsprot.crypto.cipher.StreamCipher
 import net.rsprot.protocol.ClientProt
 import net.rsprot.protocol.Prot
+import net.rsprot.protocol.api.IncomingPacketTrace
 import net.rsprot.protocol.api.NetworkService
 import net.rsprot.protocol.api.Session
 import net.rsprot.protocol.api.decoder.DecoderState
@@ -152,7 +154,12 @@ public class GameMessageDecoder<R>(
                 .trafficMonitor
                 .gameChannelTrafficMonitor
                 .incrementIncomingPackets(ctx.hostAddress(), opcode, length)
-            val messageClass = decoders.getMessageClass(this.decoder.javaClass)
+            val messageClass = decoders.getMessageClass(this.opcode) ?: decoders.getMessageClass(this.decoder.javaClass)
+            if (IncomingPacketTrace.enabled) {
+                val shown = minOf(length, IncomingPacketTrace.MAX_BYTES)
+                val bytes = ByteBufUtil.hexDump(input, input.readerIndex(), shown)
+                logger.info { "IN op=$opcode len=$length ${messageClass.simpleName} $bytes" }
+            }
             val consumerRepository = networkService.gameMessageConsumerRepositoryProvider.provide()
             val consumer = consumerRepository.consumers[messageClass]
             if (consumer == null) {

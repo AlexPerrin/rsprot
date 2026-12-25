@@ -1,5 +1,7 @@
 package net.rsprot.protocol.api.repositories
 
+import net.rsprot.protocol.android.AndroidGameMessageEncoderRepository
+
 import net.rsprot.compression.provider.HuffmanCodecProvider
 import net.rsprot.protocol.ServerProt
 import net.rsprot.protocol.common.client.OldSchoolClientType
@@ -25,7 +27,10 @@ public class MessageEncoderRepositories(
         Js5MessageEncoderRepository.build(),
         ClientTypeMap.of(
             OldSchoolClientType.COUNT,
-            listOf(OldSchoolClientType.DESKTOP to DesktopGameMessageEncoderRepository.build(huffmanCodecProvider)),
+            listOf(
+                OldSchoolClientType.DESKTOP to DesktopGameMessageEncoderRepository.build(huffmanCodecProvider),
+                OldSchoolClientType.ANDROID to AndroidGameMessageEncoderRepository.build(huffmanCodecProvider),
+            ),
         ),
     )
 }

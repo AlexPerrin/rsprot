@@ -58,7 +58,7 @@ public class GameLoginDecoder(
                     otp,
                     if (buffer.g1() == 1) buffer.gjstr() else null,
                 )
-            TOKEN_AUTHENTICATION ->
+            TOKEN_AUTHENTICATION, MOBILE_TOKEN_AUTHENTICATION ->
                 AuthenticationType.TokenAuthentication(
                     Token(buffer.gjstr().toByteArray()),
                     otp,
@@ -104,5 +104,6 @@ public class GameLoginDecoder(
         private const val PASSWORD_AUTHENTICATION = 0
         private const val TOKEN_AUTHENTICATION = 2
         private const val MOBILE_PASSWORD_AUTHENTICATION = 5
+        private const val MOBILE_TOKEN_AUTHENTICATION = 7
     }
 }

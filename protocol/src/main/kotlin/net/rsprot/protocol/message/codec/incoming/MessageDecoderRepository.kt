@@ -9,7 +9,14 @@ public class MessageDecoderRepository<out P : ClientProt> internal constructor(
     private val protRepository: ProtRepository<P>,
     private val decoders: Array<MessageDecoder<*>?>,
     private val decoderToMessageClassMap: Map<Class<out MessageDecoder<IncomingMessage>>, Class<out IncomingMessage>>,
+    private val messageClassesByOpcode: Array<Class<out IncomingMessage>?> = emptyArray(),
 ) {
+    /**
+     * Message class bound for [opcode]. Unlike the decoder-class lookup this stays correct when one
+     * decoder class (e.g. a delegating wrapper) is bound under several opcodes.
+     */
+    public fun getMessageClass(opcode: Int): Class<out IncomingMessage>? = messageClassesByOpcode.getOrNull(opcode)
+
     public fun getDecoder(opcode: Int): MessageDecoder<*> =
         decoders[opcode]
             ?: throw IllegalArgumentException("Opcode $opcode is not registered.")

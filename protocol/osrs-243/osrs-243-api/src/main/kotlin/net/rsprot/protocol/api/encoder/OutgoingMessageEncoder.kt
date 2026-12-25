@@ -95,6 +95,19 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
         this.payloadEndIndex = -1
     }
 
+    /** osrs-plugins-reverse: one-off outgoing packet diagnostics (see OutgoingPacketTrace). */
+    protected open fun traceOutgoing(
+        opcode: Int,
+        messageClass: String,
+        buf: ByteBuf?,
+        payloadStart: Int,
+        payloadSize: Int,
+        child: Boolean,
+    ) {
+    }
+
+    private var groupDepth: Int = 0
+
     protected open fun mapOpcode(opcode: Int): Int {
         return opcode
     }
@@ -281,6 +294,14 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
                 } else {
                     null
                 }
+            traceOutgoing(
+                sourceOpcode,
+                msg.javaClass.simpleName,
+                msg.content(),
+                msg.content().readerIndex(),
+                msg.content().readableBytes(),
+                false,
+            )
             ctx.write(buf, ctx.voidPromise())
             buf = null
             onMessageWritten(ctx, sourceOpcode, bytes)
@@ -352,6 +373,14 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
         )
         val endMarker = out.writerIndex()
         this.payloadEndIndex = endMarker
+        traceOutgoing(
+            sourceOpcode,
+            msg.javaClass.simpleName,
+            out,
+            payloadMarker,
+            endMarker - payloadMarker,
+            groupDepth > 0,
+        )
         if (msg !is PacketGroupStart) {
             pushPacket(out)
         }
@@ -443,6 +472,7 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
         payloadMarker: Int,
         endMarker: Int,
     ): Int {
+        groupDepth++
         for (sub in msg.messages) {
             if (sub is ByteBufHolder) {
                 writeChildByteBufHolderMessage(sub, out)
@@ -450,6 +480,7 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
                 encode(ctx, sub, out)
             }
         }
+        groupDepth--
         val written = out.writerIndex() - endMarker
         if (written > 40000) {
             throw IllegalStateException(
@@ -507,6 +538,14 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
             encodePayload(message, buf)
         }
         this.payloadEndIndex = buf.writerIndex()
+        traceOutgoing(
+            sourceOpcode,
+            message.javaClass.simpleName,
+            buf,
+            payloadStartIndex,
+            payloadEndIndex - payloadStartIndex,
+            true,
+        )
         pushPacket(buf)
     }
 

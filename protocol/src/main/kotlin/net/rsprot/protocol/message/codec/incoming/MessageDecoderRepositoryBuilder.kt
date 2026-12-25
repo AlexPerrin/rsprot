@@ -11,6 +11,7 @@ public class MessageDecoderRepositoryBuilder<P : ClientProt>(
     private val decoders: Array<MessageDecoder<*>?> = arrayOfNulls(protRepository.capacity())
     private val decoderClassToMessageClassMap:
         MutableMap<Class<out MessageDecoder<IncomingMessage>>, Class<out IncomingMessage>> = hashMapOf()
+    private val messageClassesByOpcode: Array<Class<out IncomingMessage>?> = arrayOfNulls(protRepository.capacity())
 
     public inline fun <reified T : IncomingMessage> bind(encoder: MessageDecoder<T>) {
         bind(T::class.java, encoder)
@@ -26,6 +27,7 @@ public class MessageDecoderRepositoryBuilder<P : ClientProt>(
         }
         decoders[clientProt.opcode] = decoder
         decoderClassToMessageClassMap[decoder::class.java] = messageClass
+        messageClassesByOpcode[clientProt.opcode] = messageClass
     }
 
     public fun build(): MessageDecoderRepository<P> =
@@ -33,5 +35,6 @@ public class MessageDecoderRepositoryBuilder<P : ClientProt>(
             protRepository,
             decoders.copyOf(),
             decoderClassToMessageClassMap.toMap(),
+            messageClassesByOpcode.copyOf(),
         )
 }
