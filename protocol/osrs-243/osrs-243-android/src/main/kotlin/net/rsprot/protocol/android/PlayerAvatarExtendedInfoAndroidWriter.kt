@@ -5,22 +5,24 @@ import net.rsprot.buffer.JagByteBuf
 import net.rsprot.buffer.extensions.toJagByteBuf
 import net.rsprot.compression.provider.HuffmanCodecProvider
 import net.rsprot.protocol.common.client.OldSchoolClientType
-import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerExactMoveEncoder
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerFreezeEncoder
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerResetEncoder
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerSayEncoder
-import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerSpotAnimEncoder
-import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerTintingEncoder
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerTransparencyEncoder
 import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfo
 import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfoBlocks
 import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfoWriter
+import net.rsprot.protocol.internal.game.outgoing.info.encoder.OnDemandExtendedInfoEncoder
 import net.rsprot.protocol.internal.game.outgoing.info.encoder.PrecomputedExtendedInfoEncoder
 import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.encoder.PlayerExtendedInfoEncoders
 import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.MoveSpeed
+import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.PlayerTintingList
 import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.TemporaryMoveSpeed
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Sequence
+import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.ExactMove
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Face
+import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.SpotAnimList
+import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.util.SpotAnim
 import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.Chat
 
 /**
@@ -42,16 +44,16 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
             OldSchoolClientType.ANDROID,
             AndroidPlayerAppearanceEncoder(),
             AndroidPlayerChatEncoder(),
-            PlayerExactMoveEncoder(),
+            AndroidPlayerExactMoveEncoder(),
             AndroidPlayerFacingEncoder(),
             AndroidPlayerHitEncoder(),
             AndroidPlayerHeadbarEncoder(),
             AndroidPlayerMoveSpeedEncoder(),
             PlayerSayEncoder(),
             AndroidPlayerSequenceEncoder(),
-            PlayerSpotAnimEncoder(),
+            AndroidPlayerSpotAnimEncoder(),
             AndroidPlayerTemporaryMoveSpeedEncoder(),
-            PlayerTintingEncoder(),
+            AndroidPlayerTintingEncoder(),
             PlayerTransparencyEncoder(),
             PlayerFreezeEncoder(),
             PlayerResetEncoder(),
@@ -73,6 +75,10 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
         if (flag and PlayerAvatarExtendedInfo.APPEARANCE != 0) clientFlag = clientFlag or APPEARANCE
         if (flag and PlayerAvatarExtendedInfo.HEADBARS != 0) clientFlag = clientFlag or HEADBARS
         if (flag and PlayerAvatarExtendedInfo.HITMARKS != 0) clientFlag = clientFlag or HITMARKS
+        if (flag and PlayerAvatarExtendedInfo.TINTING != 0) clientFlag = clientFlag or TINTING
+        if (flag and PlayerAvatarExtendedInfo.SPOTANIM != 0) clientFlag = clientFlag or SPOTANIM
+        if (flag and PlayerAvatarExtendedInfo.SAY != 0) clientFlag = clientFlag or SAY
+        if (flag and PlayerAvatarExtendedInfo.EXACT_MOVE != 0) clientFlag = clientFlag or EXACT_MOVE
         if (clientFlag and 0xFF.inv() != 0) clientFlag = clientFlag or EXTENDED_SHORT
         if (clientFlag and 0xFFFF.inv() != 0) clientFlag = clientFlag or EXTENDED_MEDIUM
 
@@ -83,11 +89,15 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
         if (clientFlag and TEMP_MOVE_SPEED != 0) pCachedData(buffer, blocks.temporaryMoveSpeed)
         if (clientFlag and APPEARANCE != 0) pCachedData(buffer, blocks.appearance)
         if (clientFlag and FACE != 0) pCachedData(buffer, blocks.face)
+        if (clientFlag and TINTING != 0) pOnDemandData(buffer, localIndex, blocks.tinting, observerIndex)
         if (clientFlag and CHAT != 0) pCachedData(buffer, blocks.chat)
         if (clientFlag and MOVE_SPEED != 0) pCachedData(buffer, blocks.moveSpeed)
         if (clientFlag and HEADBARS != 0) pOnDemandData(buffer, localIndex, blocks.headbarList, observerIndex)
         if (clientFlag and SEQUENCE != 0) pCachedData(buffer, blocks.sequence)
         if (clientFlag and HITMARKS != 0) pOnDemandData(buffer, localIndex, blocks.hitmarkList, observerIndex)
+        if (clientFlag and SPOTANIM != 0) pCachedData(buffer, blocks.spotAnims)
+        if (clientFlag and SAY != 0) pCachedData(buffer, blocks.say)
+        if (clientFlag and EXACT_MOVE != 0) pCachedData(buffer, blocks.exactMove)
     }
 
     private companion object {
@@ -96,9 +106,13 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
 
         private const val FACE = 0x2
         private const val APPEARANCE = 0x4
+        private const val SPOTANIM = 0x10
+        private const val SAY = 0x20
         private const val SEQUENCE = 0x80
         private const val CHAT = 0x400
         private const val TEMP_MOVE_SPEED = 0x800
+        private const val TINTING = 0x1000
+        private const val EXACT_MOVE = 0x4000
         private const val MOVE_SPEED = 0x8000
         private const val HEADBARS = 0x10000
         private const val HITMARKS = 0x20000
@@ -183,6 +197,69 @@ public class AndroidPlayerFacingEncoder : PrecomputedExtendedInfoEncoder<Face> {
         if (extendedInfo.instant) flag = flag or (1 shl 6)
         buffer.p1Alt2(flag)
         extendedInfo.encode(buffer)
+        return buffer
+    }
+}
+
+/** Flag 0x1000: [start LE][end BE lo+128][hue -b][saturation][lightness 128-b][weight b^0x80]. */
+public class AndroidPlayerTintingEncoder : OnDemandExtendedInfoEncoder<PlayerTintingList> {
+    override fun encode(
+        buffer: JagByteBuf,
+        localPlayerIndex: Int,
+        updatedAvatarIndex: Int,
+        extendedInfo: PlayerTintingList,
+    ) {
+        val tinting = extendedInfo[localPlayerIndex]
+        buffer.p2Alt1(tinting.start.toInt())
+        buffer.p2Alt2(tinting.end.toInt())
+        buffer.p1Alt2(tinting.hue.toInt())
+        buffer.p1(tinting.saturation.toInt())
+        buffer.p1Alt3(tinting.lightness.toInt())
+        buffer.p1Alt1(tinting.weight.toInt())
+    }
+}
+
+/** Flag 0x10: [count b^0x80], per entry [slot -b][id LE lo+128][height << 16 | delay LE][loop -b]. */
+public class AndroidPlayerSpotAnimEncoder : PrecomputedExtendedInfoEncoder<SpotAnimList> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: SpotAnimList,
+    ): JagByteBuf {
+        val changelist = extendedInfo.changelist
+        val count = changelist.cardinality()
+        val capacity = 1 + count * 8
+        val buffer = alloc.buffer(capacity, capacity).toJagByteBuf()
+        buffer.p1Alt1(count)
+        val spotanims = extendedInfo.spotanims
+        var slot = changelist.nextSetBit(0)
+        while (slot != -1) {
+            val spotanim = SpotAnim(spotanims[slot])
+            buffer.p1Alt2(slot)
+            buffer.p2Alt3(spotanim.id)
+            buffer.p4Alt1(spotanim.delay or (spotanim.height shl 16))
+            buffer.p1Alt2(if (spotanim.loop) 1 else 0)
+            slot = changelist.nextSetBit(slot + 1)
+        }
+        return buffer
+    }
+}
+
+/** Flag 0x4000: [dx1 -b][dz1 -b][dx2][dz2 128-b][delay1 LE][delay2 BE lo+128][direction LE]. */
+public class AndroidPlayerExactMoveEncoder : PrecomputedExtendedInfoEncoder<ExactMove> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: ExactMove,
+    ): JagByteBuf {
+        val buffer = alloc.buffer(10, 10).toJagByteBuf()
+        buffer.p1Alt2(extendedInfo.deltaX1.toInt())
+        buffer.p1Alt2(extendedInfo.deltaZ1.toInt())
+        buffer.p1(extendedInfo.deltaX2.toInt())
+        buffer.p1Alt3(extendedInfo.deltaZ2.toInt())
+        buffer.p2Alt1(extendedInfo.delay1.toInt())
+        buffer.p2Alt2(extendedInfo.delay2.toInt())
+        buffer.p2Alt1(extendedInfo.direction.toInt())
         return buffer
     }
 }
