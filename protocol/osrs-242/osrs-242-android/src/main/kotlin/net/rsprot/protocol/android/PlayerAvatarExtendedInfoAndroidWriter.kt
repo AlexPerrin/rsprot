@@ -1,0 +1,172 @@
+package net.rsprot.protocol.android
+
+import io.netty.buffer.ByteBufAllocator
+import net.rsprot.buffer.JagByteBuf
+import net.rsprot.buffer.extensions.toJagByteBuf
+import net.rsprot.compression.provider.HuffmanCodecProvider
+import net.rsprot.protocol.common.client.OldSchoolClientType
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerExactMoveEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerFacingEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerFreezeEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerResetEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerSayEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerSpotAnimEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerTintingEncoder
+import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerTransparencyEncoder
+import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfo
+import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfoBlocks
+import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfoWriter
+import net.rsprot.protocol.internal.game.outgoing.info.encoder.PrecomputedExtendedInfoEncoder
+import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.encoder.PlayerExtendedInfoEncoders
+import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.MoveSpeed
+import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.TemporaryMoveSpeed
+import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Sequence
+import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.Chat
+
+/**
+ * Player extended info for the Android client, from the 242 PLAYER_INFO reader (Ghidra 0x5b2880).
+ *
+ * Flags are 1-3 raw bytes: 0x20 in the first byte announces a second, 0x1000 a third. Blocks follow
+ * in the order the client tests them:
+ *   0x40 reset, 0x80 spotanims, 0x10000 ?, 0x20000 headbars, 0x40000 ?, 0x100 tinting, 0x200 ?,
+ *   0x800 temp move speed, 0x4 appearance, 0x100000 ?, 0x8 say, 0x2 face, 0x8000 chat,
+ *   0x10 sequence, 0x80000 hitmarks, 0x400 move speed, 0x2000 ?, 0x1 ?
+ *
+ * Only blocks whose Android layout has been verified are written; any other flagged block is
+ * dropped from the update rather than sent in a layout the client would misread.
+ */
+public class PlayerAvatarExtendedInfoAndroidWriter :
+    PlayerAvatarExtendedInfoWriter(
+        OldSchoolClientType.ANDROID,
+        PlayerExtendedInfoEncoders(
+            OldSchoolClientType.ANDROID,
+            AndroidPlayerAppearanceEncoder(),
+            AndroidPlayerChatEncoder(),
+            PlayerExactMoveEncoder(),
+            PlayerFacingEncoder(),
+            AndroidPlayerHitEncoder(),
+            AndroidPlayerHeadbarEncoder(),
+            AndroidPlayerMoveSpeedEncoder(),
+            PlayerSayEncoder(),
+            AndroidPlayerSequenceEncoder(),
+            PlayerSpotAnimEncoder(),
+            AndroidPlayerTemporaryMoveSpeedEncoder(),
+            PlayerTintingEncoder(),
+            PlayerTransparencyEncoder(),
+            PlayerFreezeEncoder(),
+            PlayerResetEncoder(),
+        ),
+    ) {
+    override fun pExtendedInfo(
+        buffer: JagByteBuf,
+        localIndex: Int,
+        observerIndex: Int,
+        flag: Int,
+        blocks: PlayerAvatarExtendedInfoBlocks,
+    ) {
+        var clientFlag = 0
+        if (flag and PlayerAvatarExtendedInfo.SEQUENCE != 0) clientFlag = clientFlag or SEQUENCE
+        if (flag and PlayerAvatarExtendedInfo.MOVE_SPEED != 0) clientFlag = clientFlag or MOVE_SPEED
+        if (flag and PlayerAvatarExtendedInfo.FACE != 0) clientFlag = clientFlag or FACE
+        if (flag and PlayerAvatarExtendedInfo.TEMP_MOVE_SPEED != 0) clientFlag = clientFlag or TEMP_MOVE_SPEED
+        if (flag and PlayerAvatarExtendedInfo.CHAT != 0) clientFlag = clientFlag or CHAT
+        if (flag and PlayerAvatarExtendedInfo.APPEARANCE != 0) clientFlag = clientFlag or APPEARANCE
+        if (flag and PlayerAvatarExtendedInfo.HEADBARS != 0) clientFlag = clientFlag or HEADBARS
+        if (flag and PlayerAvatarExtendedInfo.HITMARKS != 0) clientFlag = clientFlag or HITMARKS
+        if (clientFlag and 0xFF.inv() != 0) clientFlag = clientFlag or EXTENDED_SHORT
+        if (clientFlag and 0xFFFF.inv() != 0) clientFlag = clientFlag or EXTENDED_MEDIUM
+
+        buffer.p1(clientFlag)
+        if (clientFlag and EXTENDED_SHORT != 0) buffer.p1(clientFlag shr 8)
+        if (clientFlag and EXTENDED_MEDIUM != 0) buffer.p1(clientFlag shr 16)
+
+        if (clientFlag and HEADBARS != 0) pOnDemandData(buffer, localIndex, blocks.headbarList, observerIndex)
+        if (clientFlag and TEMP_MOVE_SPEED != 0) pCachedData(buffer, blocks.temporaryMoveSpeed)
+        if (clientFlag and APPEARANCE != 0) pCachedData(buffer, blocks.appearance)
+        if (clientFlag and FACE != 0) pCachedData(buffer, blocks.face)
+        if (clientFlag and CHAT != 0) pCachedData(buffer, blocks.chat)
+        if (clientFlag and SEQUENCE != 0) pCachedData(buffer, blocks.sequence)
+        if (clientFlag and HITMARKS != 0) pOnDemandData(buffer, localIndex, blocks.hitmarkList, observerIndex)
+        if (clientFlag and MOVE_SPEED != 0) pCachedData(buffer, blocks.moveSpeed)
+    }
+
+    private companion object {
+        private const val EXTENDED_SHORT = 0x20
+        private const val EXTENDED_MEDIUM = 0x1000
+
+        private const val SEQUENCE = 0x10
+        private const val FACE = 0x2
+        private const val APPEARANCE = 0x4
+        private const val MOVE_SPEED = 0x400
+        private const val TEMP_MOVE_SPEED = 0x800
+        private const val CHAT = 0x8000
+        private const val HEADBARS = 0x20000
+        private const val HITMARKS = 0x80000
+    }
+}
+
+/** Flag 0x400: one byte, read as b^0x80. */
+public class AndroidPlayerMoveSpeedEncoder : PrecomputedExtendedInfoEncoder<MoveSpeed> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: MoveSpeed,
+    ): JagByteBuf = alloc.buffer(1, 1).toJagByteBuf().also { it.p1Alt1(extendedInfo.value) }
+}
+
+/** Flag 0x800: one byte, read as b^0x80 (127 = teleport). */
+public class AndroidPlayerTemporaryMoveSpeedEncoder : PrecomputedExtendedInfoEncoder<TemporaryMoveSpeed> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: TemporaryMoveSpeed,
+    ): JagByteBuf = alloc.buffer(1, 1).toJagByteBuf().also { it.p1Alt1(extendedInfo.value) }
+}
+
+/** Flag 0x10: [id LE][delay -b]. */
+public class AndroidPlayerSequenceEncoder : PrecomputedExtendedInfoEncoder<Sequence> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: Sequence,
+    ): JagByteBuf =
+        alloc.buffer(3, 3).toJagByteBuf().also {
+            it.p2Alt1(extendedInfo.id.toInt())
+            it.p1Alt2(extendedInfo.delay.toInt())
+        }
+}
+
+/**
+ * Flag 0x8000: [colour << 8 | effects LE][modicon ^0x80][autotyper 0xFF][huffman length -b]
+ * [huffman bytes ^0x80][pattern bytes ^0x80].
+ */
+public class AndroidPlayerChatEncoder : PrecomputedExtendedInfoEncoder<Chat> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: Chat,
+    ): JagByteBuf {
+        val text = extendedInfo.text ?: ""
+        val colour = extendedInfo.colour.toInt()
+        val patternLength = if (colour in 13..20) colour - 12 else 0
+        val buffer = alloc.buffer(5 + text.length + patternLength).toJagByteBuf()
+        buffer.p2Alt1(colour shl 8 or extendedInfo.effects.toInt())
+        buffer.p1Alt1(extendedInfo.modicon.toInt())
+        buffer.p1(if (extendedInfo.autotyper) 0xFF else 0)
+        val huffmanBuffer = alloc.buffer(text.length).toJagByteBuf()
+        try {
+            huffmanCodecProvider.provide().encode(huffmanBuffer, text)
+            buffer.p1Alt2(huffmanBuffer.readableBytes())
+            buffer.pdataAlt2(huffmanBuffer.buffer)
+        } finally {
+            huffmanBuffer.buffer.release()
+        }
+        if (patternLength in 1..8) {
+            val pattern = checkNotNull(extendedInfo.pattern)
+            for (i in 0..<patternLength) {
+                buffer.p1Alt1(pattern[i].toInt())
+            }
+        }
+        return buffer
+    }
+}

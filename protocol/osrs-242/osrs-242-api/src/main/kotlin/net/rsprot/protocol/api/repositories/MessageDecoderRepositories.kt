@@ -4,6 +4,9 @@ import net.rsprot.compression.provider.HuffmanCodecProvider
 import net.rsprot.crypto.rsa.RsaKeyPair
 import net.rsprot.protocol.ClientProt
 import net.rsprot.protocol.common.client.OldSchoolClientType
+import net.rsprot.protocol.android.AndroidGameMessageDecoderRepository
+import net.rsprot.protocol.android.AndroidLoginCrcDecoder
+import net.rsprot.protocol.common.client.OldSchoolClientType.ANDROID
 import net.rsprot.protocol.common.client.OldSchoolClientType.DESKTOP
 import net.rsprot.protocol.common.js5.incoming.prot.Js5MessageDecoderRepository
 import net.rsprot.protocol.common.loginprot.incoming.prot.LoginMessageDecoderRepository
@@ -48,6 +51,9 @@ public class MessageDecoderRepositories(
                     if (DESKTOP in clientTypes) {
                         add(DESKTOP to DesktopGameMessageDecoderRepository.build(huffmanCodecProvider))
                     }
+                    if (ANDROID in clientTypes) {
+                        add(ANDROID to AndroidGameMessageDecoderRepository.build(huffmanCodecProvider))
+                    }
                 }
             val clientTypeMap =
                 ClientTypeMap.of(
@@ -59,6 +65,9 @@ public class MessageDecoderRepositories(
                     buildList {
                         if (DESKTOP in clientTypes) {
                             add(DesktopLoginCrcDecoder)
+                        }
+                        if (ANDROID in clientTypes) {
+                            add(AndroidLoginCrcDecoder)
                         }
                     },
                     OldSchoolClientType.COUNT,

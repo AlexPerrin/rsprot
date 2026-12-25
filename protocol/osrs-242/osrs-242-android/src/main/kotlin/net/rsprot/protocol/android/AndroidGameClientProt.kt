@@ -1,0 +1,126 @@
+package net.rsprot.protocol.android
+
+import net.rsprot.protocol.ClientProt
+import net.rsprot.protocol.Prot
+
+/**
+ * Client-to-server prots of the Android client, build 242. Opcodes and sizes come from the client's
+ * own size table (liblibs.hal.system.osclient.so, .rodata 0x10b8d8, 110 entries, indexed by opcode);
+ * identities and layouts from each opcode's sender (packet constructor 0x7aabec).
+ */
+public enum class AndroidGameClientProt(
+    override val opcode: Int,
+    override val size: Int,
+) : ClientProt {
+    OPLOC3_V3(0, 9),
+    OP_1(1, Prot.VAR_BYTE), // dead: no sender in the 242 client
+    IDLE(2, 0),
+    EVENT_MOUSE_CLICK_V1(3, 6),
+    IF_SCRIPT_TRIGGER(4, Prot.VAR_SHORT),
+    OPLOC6_V1(5, 2),
+    OPPLAYER5(6, 3),
+    AFFINEDCLANSETTINGS_ADDBANNED_FROMCHANNEL(7, Prot.VAR_BYTE),
+    EVENT_CAMERA_POSITION(8, 4),
+    DETECT_MODIFIED_CLIENT(9, 4),
+    EVENT_MOUSE_MOVE(10, Prot.VAR_BYTE),
+    IF_BUTTONT(11, 16),
+    OPLOCT_V1(12, 15),
+    OP_13(13, 11), // dead: no sender in the 242 client
+    MEMBERSHIP_PROMOTION_ELIGIBILITY(14, 2),
+    RESUME_P_COUNTDIALOG(15, 4),
+    OP_16(16, 15), // dead: no sender in the 242 client
+    OP_17(17, 11), // dead: no sender in the 242 client
+    MAP_BUILD_COMPLETE(18, 0),
+    OPPLAYER1(19, 3),
+    OPPLAYER2(20, 3),
+    EVENT_MOUSE_SCROLL(21, 2),
+    SOUND_JINGLEEND(22, 4),
+    OPOBJ2(23, 8),
+    MESSAGE_PRIVATE(24, Prot.VAR_SHORT),
+    SEND_SNAPSHOT(25, Prot.VAR_BYTE),
+    OP_26(26, 11), // dead: no sender in the 242 client
+    OPOBJ3(27, 8),
+    SEND_PING_REPLY(28, 10),
+    OPLOCT_V2(29, 16),
+    CLOSE_MODAL(30, 0),
+    OPWORLDENTITY1(31, 3),
+    IF_BUTTON(32, 4),
+    OPPLAYER4(33, 3),
+    EVENT_KEYBOARD(34, Prot.VAR_SHORT),
+    OPWORLDENTITY2(35, 3),
+    EXIT_FREECAM(36, 0),
+    FRIENDCHAT_JOIN_LEAVE(37, Prot.VAR_BYTE),
+    FRIENDLIST_ADD(38, Prot.VAR_BYTE),
+    OPPLAYER8(39, 3),
+    FRIENDCHAT_SETRANK(40, Prot.VAR_BYTE),
+    OPNPC1(41, 4),
+    IF_SUBOP(42, 10),
+    OPOBJ6(43, 6),
+    CLANCHANNEL_KICKUSER(44, Prot.VAR_BYTE),
+    RESUME_PAUSEBUTTON(45, 6),
+    OPOBJT(46, 15),
+    OPNPCT(47, 11),
+    CLANCHANNEL_FULL_REQUEST(48, 1),
+    SET_CHATFILTERSETTINGS(49, 3),
+    OPOBJ4(50, 8),
+    FRIENDLIST_DEL(51, Prot.VAR_BYTE),
+    IF_BUTTONX(52, 9),
+    OPLOC5(53, 8),
+    RESUME_P_LONGDIALOG(54, 8),
+    RESUME_P_NAMEDIALOG(55, Prot.VAR_BYTE),
+    OPLOC4_V3(56, 9),
+    OPOBJ5(57, 8),
+    OPLOC4(58, 8),
+    OP_59(59, 7), // dead: no sender in the 242 client
+    FRIENDCHAT_KICK(60, Prot.VAR_BYTE),
+    OPLOC2(61, 8),
+    OPPLAYER3(62, 3),
+    OPWORLDENTITY6(63, 2),
+    OPLOC5_V3(64, 9),
+    OPPLAYER6(65, 3),
+    OPOBJ1(66, 8),
+    OPLOC6_V2(67, 3),
+    NO_TIMEOUT(68, 0),
+    CLIENT_CHEAT(69, Prot.VAR_BYTE),
+    CLANSETTINGS_FULL_REQUEST(70, 1),
+    IF_CRMVIEW_OP(71, 22),
+    OPLOC2_V3(72, 9),
+    OPNPC2(73, 4),
+    MOVE_GAMECLICK(74, Prot.VAR_BYTE),
+    CLICKWORLDMAP(75, 4),
+    OPPLAYERT(76, 11),
+    TELEPORT(77, 9),
+    OPWORLDENTITY4(78, 3),
+    MESSAGE_PUBLIC(79, Prot.VAR_BYTE),
+    OPNPC5(80, 4),
+    OPNPC4(81, 4),
+    IGNORELIST_ADD(82, Prot.VAR_BYTE),
+    OPPLAYER7(83, 3),
+    OP_84(84, 11), // dead: no sender in the 242 client
+    HISCORE_REQUEST(85, Prot.VAR_BYTE),
+    IGNORELIST_DEL(86, Prot.VAR_BYTE),
+    MOVE_MINIMAPCLICK(87, Prot.VAR_BYTE),
+    OPLOC1_V3(88, 9),
+    EVENT_MOUSE_CLICK_V2(89, 7),
+    SET_HEADING(90, 1),
+    AFFINEDCLANSETTINGS_SETMUTED_FROMCHANNEL(91, Prot.VAR_BYTE),
+    OPNPC6(92, 2),
+    CONNECTION_TELEMETRY(93, Prot.VAR_BYTE),
+    OP_94(94, 1), // dead: no sender in the 242 client
+    RESUME_P_STRINGDIALOG(95, Prot.VAR_BYTE),
+    OPWORLDENTITY3(96, 3),
+    OPNPC3(97, 4),
+    EVENT_NATIVE_MOUSE_MOVE(98, Prot.VAR_BYTE),
+    OPWORLDENTITY5(99, 3),
+    OPLOC3(100, 8),
+    UPDATE_PLAYER_MODEL_V2(101, 26),
+    OP_102(102, 15), // dead: no sender in the 242 client
+    OPLOC1(103, 8),
+    BUG_REPORT(104, Prot.VAR_SHORT),
+    RSEVEN_STATUS(105, 1),
+    WINDOW_STATUS(106, 5),
+    RESUME_P_OBJDIALOG(107, 2),
+    OP_108(108, 16), // dead: no sender in the 242 client
+    IF_BUTTOND(109, 16),
+    ;
+}

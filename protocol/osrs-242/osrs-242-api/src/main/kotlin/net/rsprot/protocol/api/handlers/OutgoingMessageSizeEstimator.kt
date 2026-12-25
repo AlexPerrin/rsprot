@@ -24,6 +24,10 @@ public class OutgoingMessageSizeEstimator(
     private val gameEncoder =
         repositories
             .gameMessageEncoderRepositories[ESTIMATOR_CLIENT_TYPE]
+    private val otherGameEncoders =
+        (0 until repositories.gameMessageEncoderRepositories.size)
+            .mapNotNull { repositories.gameMessageEncoderRepositories.getOrNull(it) }
+            .filter { it !== gameEncoder }
     private val loginEncoder =
         repositories
             .loginMessageEncoderRepository
@@ -65,7 +69,15 @@ public class OutgoingMessageSizeEstimator(
         }
 
         private fun estimateGameMessageSize(msg: OutgoingGameMessage): Int {
-            val prot = gameEncoder.getEncoder(msg.javaClass).prot
+            // Platform-specific messages (e.g. the Android module's) are only in their own
+            // platform's repository, so fall back to the others before giving up.
+            val prot =
+                runCatching { gameEncoder.getEncoder(msg.javaClass).prot }
+                    .getOrElse { error ->
+                        otherGameEncoders.firstNotNullOfOrNull { repository ->
+                            runCatching { repository.getEncoder(msg.javaClass).prot }.getOrNull()
+                        } ?: throw error
+                    }
             return estimateRegularProtocolMessage(msg, prot)
         }
 
