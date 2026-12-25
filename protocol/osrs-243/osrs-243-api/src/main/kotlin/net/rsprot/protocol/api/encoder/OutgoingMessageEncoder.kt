@@ -73,9 +73,15 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
         } catch (e: EncoderException) {
             throw e
         } catch (t: Throwable) {
-            throw EncoderException(t)
+            throw encodeFailure(msg, t)
         }
     }
+
+    /** Names the message that failed to encode, so the server's channel exception handler can log it. */
+    private fun encodeFailure(
+        msg: OutgoingMessage,
+        cause: Throwable,
+    ): EncoderException = EncoderException("Unable to encode ${msg.javaClass.name}", cause)
 
     private fun pushPacket(buf: ByteBuf) {
         val stream = this.stream ?: return
@@ -474,10 +480,14 @@ public abstract class OutgoingMessageEncoder : ChannelOutboundHandlerAdapter() {
     ): Int {
         groupDepth++
         for (sub in msg.messages) {
-            if (sub is ByteBufHolder) {
-                writeChildByteBufHolderMessage(sub, out)
-            } else {
-                encode(ctx, sub, out)
+            try {
+                if (sub is ByteBufHolder) {
+                    writeChildByteBufHolderMessage(sub, out)
+                } else {
+                    encode(ctx, sub, out)
+                }
+            } catch (t: Throwable) {
+                throw encodeFailure(sub, t)
             }
         }
         groupDepth--

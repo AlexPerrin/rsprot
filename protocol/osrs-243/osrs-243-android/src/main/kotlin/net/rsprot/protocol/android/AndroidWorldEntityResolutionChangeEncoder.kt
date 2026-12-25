@@ -1,4 +1,4 @@
-package net.rsprot.protocol.android.unverified
+package net.rsprot.protocol.android
 
 import net.rsprot.buffer.JagByteBuf
 import net.rsprot.protocol.common.client.OldSchoolClientType
@@ -14,7 +14,7 @@ public class AndroidWorldEntityResolutionChangeEncoder : WorldEntityResolutionCh
         sizeZ: Int,
         priority: Int,
     ): Int {
-        // 243.2 add record (WORLDENTITY_INFO_V7, Ghidra 0x518738): [type p2a1][ext flag p1a2][priority p1a2]
+        // 243.3 add record (WORLDENTITY_INFO_V7, Ghidra 0x518760), after the index: [type p2a1][ext flag p1a2][priority p1a2]
         // [sizeX << 4 | sizeZ p1a2].
         buffer.p2Alt1(id)
         val flagWriteIndex = buffer.writerIndex()

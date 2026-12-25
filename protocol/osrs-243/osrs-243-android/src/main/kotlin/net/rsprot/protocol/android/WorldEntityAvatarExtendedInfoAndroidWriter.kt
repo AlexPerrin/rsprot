@@ -1,6 +1,6 @@
 @file:Suppress("DuplicatedCode")
 
-package net.rsprot.protocol.android.unverified
+package net.rsprot.protocol.android
 
 import net.rsprot.protocol.game.outgoing.codec.worldentity.extendedinfo.WorldEntitySequenceEncoder
 import com.github.michaelbull.logging.InlineLogger

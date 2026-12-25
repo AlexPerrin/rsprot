@@ -29,11 +29,15 @@ import net.rsprot.protocol.game.outgoing.inv.UpdateInvFull
 import net.rsprot.protocol.game.outgoing.inv.UpdateInvPartial
 import net.rsprot.protocol.game.outgoing.codec.npcinfo.NpcInfoLargeV6Encoder
 import net.rsprot.protocol.game.outgoing.codec.npcinfo.NpcInfoSmallV6Encoder
+import net.rsprot.protocol.game.outgoing.codec.misc.client.PacketGroupStartEncoder
+import net.rsprot.protocol.game.outgoing.codec.worldentity.WorldEntityInfoV7Encoder
 import net.rsprot.protocol.game.outgoing.info.npcinfo.NpcInfoLargeV6
 import net.rsprot.protocol.game.outgoing.info.npcinfo.NpcInfoSmallV6
 import net.rsprot.protocol.game.outgoing.specific.ObjAddSpecific
 import net.rsprot.protocol.game.outgoing.specific.ObjDelSpecific
 import net.rsprot.protocol.game.outgoing.codec.misc.player.RunClientScriptEncoder
+import net.rsprot.protocol.game.outgoing.info.worldentityinfo.WorldEntityInfoV7Packet
+import net.rsprot.protocol.game.outgoing.misc.client.PacketGroupStart
 import net.rsprot.protocol.game.outgoing.misc.player.RunClientScript
 import net.rsprot.protocol.message.OutgoingMessage
 import net.rsprot.protocol.message.codec.MessageEncoder
@@ -235,6 +239,13 @@ public fun androidNpcInfoSmallV6Encoder(): MessageEncoder<NpcInfoSmallV6> =
 
 public fun androidNpcInfoLargeV6Encoder(): MessageEncoder<NpcInfoLargeV6> =
     AndroidDelegatingEncoder(AndroidGameServerProt.NPC_INFO_LARGE_V6, NpcInfoLargeV6Encoder())
+
+/** The client's connection reader (243.3 Ghidra 0x635f84) takes a p2 length of the packets that follow, opcodes and sizes included. */
+public fun androidPacketGroupStartEncoder(): MessageEncoder<PacketGroupStart> =
+    AndroidDelegatingEncoder(AndroidGameServerProt.PACKET_GROUP_START, PacketGroupStartEncoder())
+
+public fun androidWorldEntityInfoV7Encoder(): MessageEncoder<WorldEntityInfoV7Packet> =
+    AndroidDelegatingEncoder(AndroidGameServerProt.WORLDENTITY_INFO_V7, WorldEntityInfoV7Encoder())
 
 public class AndroidObjAddSpecificEncoder : MessageEncoder<ObjAddSpecific> {
     override val prot: ServerProt = AndroidGameServerProt.OBJ_ADD_SPECIFIC

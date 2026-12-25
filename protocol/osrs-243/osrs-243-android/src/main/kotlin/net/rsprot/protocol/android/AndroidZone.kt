@@ -67,6 +67,8 @@ public class AndroidUpdateZonePartialEnclosed(
     override val category: ServerProtCategory
         get() = GameServerProtCategory.HIGH_PRIORITY_PROT
 
+    override fun estimateSize(): Int = 3 * Byte.SIZE_BYTES + payload.size
+
     override fun toString(): String =
         "AndroidUpdateZonePartialEnclosed(zoneX=$zoneX, zoneZ=$zoneZ, level=$level, payload=${payload.size} bytes)"
 }

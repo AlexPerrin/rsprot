@@ -166,6 +166,8 @@ public object AndroidGameMessageEncoderRepository {
             bind(AndroidAmbientSoundStopEncoder())
             bind(AndroidIfSetHideEncoder())
             bind(AndroidIfSetPlayerHeadEncoder())
+            bind(androidPacketGroupStartEncoder())
+            bind(androidWorldEntityInfoV7Encoder())
         }.build()
 }
 
