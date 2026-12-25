@@ -5,10 +5,8 @@ import net.rsprot.buffer.JagByteBuf
 import net.rsprot.buffer.extensions.toJagByteBuf
 import net.rsprot.compression.provider.HuffmanCodecProvider
 import net.rsprot.protocol.common.client.OldSchoolClientType
-import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerFreezeEncoder
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerResetEncoder
 import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerSayEncoder
-import net.rsprot.protocol.game.outgoing.codec.playerinfo.extendedinfo.PlayerTransparencyEncoder
 import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfo
 import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfoBlocks
 import net.rsprot.protocol.game.outgoing.info.playerinfo.PlayerAvatarExtendedInfoWriter
@@ -21,17 +19,19 @@ import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.T
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Sequence
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.ExactMove
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Face
+import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Freeze
+import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.Transparency
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.SpotAnimList
 import net.rsprot.protocol.internal.game.outgoing.info.shared.extendedinfo.util.SpotAnim
 import net.rsprot.protocol.internal.game.outgoing.info.playerinfo.extendedinfo.Chat
 
 /**
- * Player extended info for the Android client, from the 243.2 PLAYER_INFO_V2 reader (Ghidra 0x5b5d54).
+ * Player extended info for the Android client, from the 243.3 PLAYER_INFO_V2 reader (Ghidra 0x5b5dc0).
  *
  * Flags are 1-3 raw bytes: 0x1 in the first byte announces a second, 0x2000 a third. Blocks follow
  * in the order the client tests them:
  *   0x8 reset, 0x200 ?, 0x800 temp move speed, 0x4 appearance, 0x2 face, 0x1000 tinting, 0x400 chat,
- *   0x8000 move speed, 0x40000 ?, 0x10000 headbars, 0x80 sequence, 0x20000 hitmarks, 0x80000 ?,
+ *   0x8000 move speed, 0x40000 freeze, 0x10000 headbars, 0x80 sequence, 0x20000 hitmarks, 0x80000 transparency,
  *   0x10 spotanims, 0x40 ?, 0x20 say, 0x100000 ?, 0x4000 exact move
  *
  * Only blocks whose Android layout has been verified are written; any other flagged block is
@@ -54,8 +54,8 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
             AndroidPlayerSpotAnimEncoder(),
             AndroidPlayerTemporaryMoveSpeedEncoder(),
             AndroidPlayerTintingEncoder(),
-            PlayerTransparencyEncoder(),
-            PlayerFreezeEncoder(),
+            AndroidPlayerTransparencyEncoder(),
+            AndroidPlayerFreezeEncoder(),
             PlayerResetEncoder(),
         ),
     ) {
@@ -79,6 +79,8 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
         if (flag and PlayerAvatarExtendedInfo.SPOTANIM != 0) clientFlag = clientFlag or SPOTANIM
         if (flag and PlayerAvatarExtendedInfo.SAY != 0) clientFlag = clientFlag or SAY
         if (flag and PlayerAvatarExtendedInfo.EXACT_MOVE != 0) clientFlag = clientFlag or EXACT_MOVE
+        if (flag and PlayerAvatarExtendedInfo.FREEZE != 0) clientFlag = clientFlag or FREEZE
+        if (flag and PlayerAvatarExtendedInfo.TRANSPARENCY != 0) clientFlag = clientFlag or TRANSPARENCY
         if (clientFlag and 0xFF.inv() != 0) clientFlag = clientFlag or EXTENDED_SHORT
         if (clientFlag and 0xFFFF.inv() != 0) clientFlag = clientFlag or EXTENDED_MEDIUM
 
@@ -92,9 +94,11 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
         if (clientFlag and TINTING != 0) pOnDemandData(buffer, localIndex, blocks.tinting, observerIndex)
         if (clientFlag and CHAT != 0) pCachedData(buffer, blocks.chat)
         if (clientFlag and MOVE_SPEED != 0) pCachedData(buffer, blocks.moveSpeed)
+        if (clientFlag and FREEZE != 0) pCachedData(buffer, blocks.freeze)
         if (clientFlag and HEADBARS != 0) pOnDemandData(buffer, localIndex, blocks.headbarList, observerIndex)
         if (clientFlag and SEQUENCE != 0) pCachedData(buffer, blocks.sequence)
         if (clientFlag and HITMARKS != 0) pOnDemandData(buffer, localIndex, blocks.hitmarkList, observerIndex)
+        if (clientFlag and TRANSPARENCY != 0) pCachedData(buffer, blocks.transparency)
         if (clientFlag and SPOTANIM != 0) pCachedData(buffer, blocks.spotAnims)
         if (clientFlag and SAY != 0) pCachedData(buffer, blocks.say)
         if (clientFlag and EXACT_MOVE != 0) pCachedData(buffer, blocks.exactMove)
@@ -116,6 +120,8 @@ public class PlayerAvatarExtendedInfoAndroidWriter :
         private const val MOVE_SPEED = 0x8000
         private const val HEADBARS = 0x10000
         private const val HITMARKS = 0x20000
+        private const val FREEZE = 0x40000
+        private const val TRANSPARENCY = 0x80000
     }
 }
 
@@ -260,6 +266,38 @@ public class AndroidPlayerExactMoveEncoder : PrecomputedExtendedInfoEncoder<Exac
         buffer.p2Alt1(extendedInfo.delay1.toInt())
         buffer.p2Alt2(extendedInfo.delay2.toInt())
         buffer.p2Alt1(extendedInfo.direction.toInt())
+        return buffer
+    }
+}
+
+/** Flag 0x40000: [delay BE][duration LE lo+128][cancel sequence b^0x80]. */
+public class AndroidPlayerFreezeEncoder : PrecomputedExtendedInfoEncoder<Freeze> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: Freeze,
+    ): JagByteBuf {
+        val buffer = alloc.buffer(5, 5).toJagByteBuf()
+        buffer.p2(extendedInfo.delay.toInt())
+        buffer.p2Alt3(extendedInfo.duration.toInt())
+        buffer.p1Alt1(if (extendedInfo.cancelSequence) 1 else 0)
+        return buffer
+    }
+}
+
+/** Flag 0x80000: [start BE lo+128][end LE lo+128][start transparency][end transparency][use start]. */
+public class AndroidPlayerTransparencyEncoder : PrecomputedExtendedInfoEncoder<Transparency> {
+    override fun precompute(
+        alloc: ByteBufAllocator,
+        huffmanCodecProvider: HuffmanCodecProvider,
+        extendedInfo: Transparency,
+    ): JagByteBuf {
+        val buffer = alloc.buffer(7, 7).toJagByteBuf()
+        buffer.p2Alt2(extendedInfo.start.toInt())
+        buffer.p2Alt3(extendedInfo.end.toInt())
+        buffer.p1(extendedInfo.startTransparency.toInt())
+        buffer.p1(extendedInfo.endTransparency.toInt())
+        buffer.p1(if (extendedInfo.useStartTransparency) 1 else 0)
         return buffer
     }
 }

@@ -16,7 +16,7 @@ plugins {
 
 allprojects {
     group = "net.rsprot"
-    version = "1.0.0-ALPHA-20261211.94"
+    version = "1.0.0-ALPHA-20261211.95"
 
     repositories {
         mavenCentral()
