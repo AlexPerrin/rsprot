@@ -29,6 +29,12 @@ import net.rsprot.protocol.game.outgoing.inv.UpdateInvFull
 import net.rsprot.protocol.game.outgoing.inv.UpdateInvPartial
 import net.rsprot.protocol.game.outgoing.codec.npcinfo.NpcInfoLargeV6Encoder
 import net.rsprot.protocol.game.outgoing.codec.npcinfo.NpcInfoSmallV6Encoder
+import net.rsprot.protocol.game.outgoing.codec.map.RebuildWorldEntityV2Encoder
+import net.rsprot.protocol.game.outgoing.codec.misc.client.HiscoreReplyEncoder
+import net.rsprot.protocol.game.outgoing.codec.misc.client.SetWebsiteTokenEncoder
+import net.rsprot.protocol.game.outgoing.map.RebuildWorldEntityV2
+import net.rsprot.protocol.game.outgoing.misc.client.HiscoreReply
+import net.rsprot.protocol.game.outgoing.misc.client.SetWebsiteToken
 import net.rsprot.protocol.game.outgoing.codec.misc.client.PacketGroupStartEncoder
 import net.rsprot.protocol.game.outgoing.codec.worldentity.WorldEntityInfoV7Encoder
 import net.rsprot.protocol.game.outgoing.info.npcinfo.NpcInfoLargeV6
@@ -246,6 +252,18 @@ public fun androidPacketGroupStartEncoder(): MessageEncoder<PacketGroupStart> =
 
 public fun androidWorldEntityInfoV7Encoder(): MessageEncoder<WorldEntityInfoV7Packet> =
     AndroidDelegatingEncoder(AndroidGameServerProt.WORLDENTITY_INFO_V7, WorldEntityInfoV7Encoder())
+
+/** The 243.3 reader (Ghidra 0x5f5f28) takes p2 baseX, p2 baseZ, a p2 it skips, then per level, zone x and zone z a bit and 26 bits. */
+public fun androidRebuildWorldEntityV2Encoder(): MessageEncoder<RebuildWorldEntityV2> =
+    AndroidDelegatingEncoder(AndroidGameServerProt.REBUILD_WORLDENTITY_V2, RebuildWorldEntityV2Encoder())
+
+/** The 243.3 readers (Ghidra 0x5ea7a8, 0x5ea924, 0x5eabd0) take every field untransformed, in the desktop order. */
+public fun androidHiscoreReplyEncoder(): MessageEncoder<HiscoreReply> =
+    AndroidDelegatingEncoder(AndroidGameServerProt.HISCORE_REPLY, HiscoreReplyEncoder())
+
+/** The 243.3 dispatcher (Ghidra 0x54a554, case 0x86) takes one string. */
+public fun androidSetWebsiteTokenEncoder(): MessageEncoder<SetWebsiteToken> =
+    AndroidDelegatingEncoder(AndroidGameServerProt.SET_WEBSITE_TOKEN, SetWebsiteTokenEncoder())
 
 public class AndroidObjAddSpecificEncoder : MessageEncoder<ObjAddSpecific> {
     override val prot: ServerProt = AndroidGameServerProt.OBJ_ADD_SPECIFIC

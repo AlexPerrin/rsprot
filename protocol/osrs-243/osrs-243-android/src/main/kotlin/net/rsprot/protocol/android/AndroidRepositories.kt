@@ -9,10 +9,15 @@ import net.rsprot.protocol.common.client.OldSchoolClientType
 import net.rsprot.protocol.game.incoming.GameClientProtCategory
 import net.rsprot.protocol.game.outgoing.map.RebuildLoginV2
 import net.rsprot.protocol.game.outgoing.map.RebuildNormalV3
+import net.rsprot.protocol.game.outgoing.misc.client.ReflectionChecker
+import net.rsprot.protocol.game.outgoing.misc.client.SetHeatmapEnabled
+import net.rsprot.protocol.game.outgoing.prot.DesktopGameMessageEncoderRepository
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosedV2
 import net.rsprot.protocol.internal.login.LoginCrcDecoder
 import net.rsprot.protocol.loginprot.incoming.codec.DesktopLoginCrcDecoder
 import net.rsprot.protocol.message.IncomingGameMessage
 import net.rsprot.protocol.message.IncomingMessage
+import net.rsprot.protocol.message.OutgoingMessage
 import net.rsprot.protocol.message.codec.MessageDecoder
 import net.rsprot.protocol.message.codec.incoming.MessageDecoderRepository
 import net.rsprot.protocol.message.codec.incoming.MessageDecoderRepositoryBuilder
@@ -168,7 +173,28 @@ public object AndroidGameMessageEncoderRepository {
             bind(AndroidIfSetPlayerHeadEncoder())
             bind(androidPacketGroupStartEncoder())
             bind(androidWorldEntityInfoV7Encoder())
-        }.build()
+            bind(androidRebuildWorldEntityV2Encoder())
+            bind(androidHiscoreReplyEncoder())
+            bind(androidSetWebsiteTokenEncoder())
+        }.build().also { requireBound(it, DesktopGameMessageEncoderRepository.build(huffmanCodecProvider)) }
+
+    /**
+     * The desktop client's messages an Android client is never sent: the first two have no packet in the 243.3 client;
+     * the last holds a payload in the desktop layout, and [AndroidUpdateZonePartialEnclosed] is its Android form.
+     */
+    private val DESKTOP_ONLY: Set<Class<out OutgoingMessage>> =
+        setOf(ReflectionChecker::class.java, SetHeatmapEnabled::class.java, UpdateZonePartialEnclosedV2::class.java)
+
+    /** A message with no encoder closes the connection of the player it is sent to, so a server with one does not start. */
+    private fun requireBound(
+        android: MessageEncoderRepository<*>,
+        desktop: MessageEncoderRepository<*>,
+    ) {
+        val unbound = desktop.messageClasses - android.messageClasses - DESKTOP_ONLY
+        check(unbound.isEmpty()) {
+            "The Android client is sent messages no encoder is bound for: ${unbound.map { it.simpleName }.sorted()}"
+        }
+    }
 }
 
 public object AndroidGameMessageDecoderRepository {

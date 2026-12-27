@@ -10,6 +10,9 @@ public class MessageEncoderRepository<out P : ServerProt> internal constructor(
     private val encoders: Array<MessageEncoder<*>?>,
     private val messageClassToServerProtMap: Map<Class<out OutgoingMessage>, ServerProt>,
 ) {
+    public val messageClasses: Set<Class<out OutgoingMessage>>
+        get() = messageClassToServerProtMap.keys
+
     private fun getEncoder(opcode: Int): MessageEncoder<*> =
         encoders[opcode]
             ?: throw IllegalArgumentException("Opcode $opcode is not registered.")
