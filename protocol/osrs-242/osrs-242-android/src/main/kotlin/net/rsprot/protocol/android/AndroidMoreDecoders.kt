@@ -281,7 +281,7 @@ internal fun androidCustomDecoders(): List<BoundDecoder> =
             val ctrl = b.g1Alt2() == 1
             val index = b.g2()
             val sel = b.g4Alt3()
-            val selSub = b.g2Alt3()
+            val selSub = b.g2Alt2()
             val selObj = b.g2()
             OpPlayerT(index, ctrl, CombinedId(sel), selSub, selObj)
         },
